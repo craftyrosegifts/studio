@@ -6344,6 +6344,156 @@ window.addEventListener('load', function () {
   var _op = openProduct;
   openProduct = function () { var r = _op.apply(this, arguments); try { productLaserFold(); } catch (e) { console.error(e); } return r; };
 });
+/* =====================================================================
+   Dec 2026: laser cards, enter once
+   - "Used for" (a Catalog product feature on a laser list) can hold several products: values["_for_" + fieldId] = [ids].
+     The first product is also kept in the normal field, so sorting, grouping and older copies of the app still show it.
+   - Linking a card from a product's Laser settings ticks that product on the card (one link, seen from both sides).
+   - New cards suggest a title from Brand, Material, Thickness and Colour until you type your own.
+   ===================================================================== */
+function lzForField(l) { return laserInfo(l) ? ((l.fields || []).filter(function (f) { return f.type === 'product'; })[0] || null) : null; }
+function lzForIds(it, f) {
+  var v = (it && it.values) || {}, a = v['_for_' + f.id];
+  if (Array.isArray(a)) return a.filter(Boolean);
+  return v[f.id] ? [v[f.id]] : [];
+}
+function lzSetFor(vals, f, ids) {
+  var seen = {}; ids = ids.filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; });
+  vals[f.id] = ids[0] || '';
+  if (ids.length > 1) vals['_for_' + f.id] = ids; else delete vals['_for_' + f.id];
+}
+function lzProdNames(ids) { return ids.map(function (id) { var p = byId('Products', id); return p ? p.name : ''; }).filter(Boolean); }
+/* show every product on cards and tables */
+var _fieldDisplayFor = fieldDisplay;
+fieldDisplay = function (f, v, item, l) {
+  if (f && f.type === 'product' && item && item.values && Array.isArray(item.values['_for_' + f.id])) return esc(lzProdNames(lzForIds(item, f)).join(', '));
+  return _fieldDisplayFor.apply(this, arguments);
+};
+/* search finds a card by any of its products */
+var _laserOpsTextFor = laserOpsText;
+laserOpsText = function (l, it) {
+  var r = _laserOpsTextFor.apply(this, arguments), f = lzForField(l);
+  return f ? r.concat(lzProdNames(lzForIds(it, f))) : r;
+};
+/* a product's laser cards include every card that ticks it */
+var _productLaserCardsFor = productLaserCards;
+productLaserCards = function (p) {
+  var out = _productLaserCardsFor.apply(this, arguments), have = out.map(function (c) { return c.it.id; });
+  laserLists().forEach(function (l) {
+    var f = lzForField(l); if (!f || !p || !p.id) return;
+    listItems(l.id).forEach(function (it) {
+      if (!it.deleted && have.indexOf(it.id) < 0 && lzForIds(it, f).indexOf(p.id) >= 0) { out.push({ l: l, it: it, manual: false }); have.push(it.id); }
+    });
+  });
+  return out;
+};
+/* card editor: tick any number of products */
+function lzForWire(l) {
+  var f = lzForField(l), body = $('#drawerBody'); if (!f || !body || !D) return;
+  var el = $('[data-field="' + f.id + '"]', body); if (!el) return;
+  var picked = lzForIds(D, f), q = '';
+  var box = document.createElement('div'); box.className = 'field'; box.id = 'lzFor';
+  var prods = S.data.Products.filter(function (p) { return !p.deleted; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+  var draw = function () {
+    var shown = prods.filter(function (p) { return picked.indexOf(p.id) >= 0 || !q || String(p.name).toLowerCase().indexOf(q) >= 0; });
+    shown.sort(function (a, b) { return (picked.indexOf(b.id) >= 0) - (picked.indexOf(a.id) >= 0); });
+    $('#lzForList', box).innerHTML = shown.map(function (p) {
+      return '<label class="check" style="display:flex;padding:6px 0"><input type="checkbox" data-lz-for="' + esc(p.id) + '"' + (picked.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(p.name) + '</label>';
+    }).join('') || '<p class="muted small" style="margin:6px 0">No products match.</p>';
+    $('#lzForSum', box).textContent = picked.length ? picked.length + (picked.length === 1 ? ' product' : ' products') + ' ticked' : 'None ticked';
+    $('[data-field="' + f.id + '"]', box).value = picked[0] || '';
+  };
+  box.innerHTML = '<label for="lzForQ">' + esc(f.name) + ' <span class="muted small" id="lzForSum"></span></label>' +
+    '<input type="hidden" data-field="' + esc(f.id) + '">' +
+    '<input class="input" id="lzForQ" placeholder="Search products…" autocomplete="off">' +
+    '<div id="lzForList" style="max-height:240px;overflow-y:auto;margin-top:6px;padding:0 4px"></div>';
+  el.closest('.field').replaceWith(box);
+  draw();
+  box.addEventListener('input', function (e) { if (e.target.id === 'lzForQ') { q = e.target.value.trim().toLowerCase(); draw(); } });
+  box.addEventListener('change', function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-lz-for'); if (!id) return;
+    var i = picked.indexOf(id);
+    if (e.target.checked && i < 0) picked.push(id); else if (!e.target.checked && i >= 0) picked.splice(i, 1);
+    draw();
+  });
+  LZ_FOR = function () { return picked.slice(); };
+}
+var LZ_FOR = null;
+/* new cards: suggest a title from Brand, Material, Thickness and Colour */
+function lzTitleWire(l) {
+  var t = $('#itTitle'), body = $('#drawerBody'); if (!t || !body || !D || (D.title || '').trim()) return;
+  var pick = function (re) { return (l.fields || []).filter(function (f) { return re.test(String(f.name).trim()); })[0]; };
+  var parts = [pick(/^brand/i), pick(/^material$/i), pick(/^thickness$/i)], col = pick(/^colou?r$/i), last = '';
+  var val = function (f) { var el = f && $('[data-field="' + f.id + '"]', body); return el ? String(el.value || '').trim() : ''; };
+  var suggest = function () {
+    if (t.value.trim() !== last) return;   // you typed your own title: leave it alone
+    var s = parts.map(val).filter(Boolean).join(' '), c = val(col);
+    last = s ? s + (c ? ' – ' + c : '') : c;
+    t.value = last;
+  };
+  body.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('[data-field]') && !e.target.closest('#lzOps')) suggest(); });
+  body.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('[data-field]') && !e.target.closest('#lzOps')) suggest(); });
+}
+var _openItemFor = openItem;
+openItem = function (listId, id, stage) {
+  LZ_FOR = null;
+  var r = _openItemFor.apply(this, arguments), l = getList(listId);
+  if (l && laserInfo(l)) { try { lzForWire(l); lzTitleWire(l); } catch (e) { console.error(e); } }
+  return r;
+};
+/* before the normal Save runs: store every ticked product */
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('#dSave') || !LZ_FOR || !$('#lzFor') || !D || !D.values) return;
+  var f = lzForField(getList(D.listId)); if (!f) return;
+  lzSetFor(D.values, f, LZ_FOR());
+}, true);
+/* product screen: linking or unlinking a card saves that card's "Used for" right away */
+function lzCardLink(cardId, productId, on) {
+  var src = byId('ListItems', cardId), l = src && getList(src.listId), f = l && lzForField(l);
+  if (!f) return Promise.reject(new Error('That laser card could not be found. Please refresh and try again.'));
+  var c = JSON.parse(JSON.stringify(src)); c.values = c.values || {};
+  var ids = lzForIds(c, f), i = ids.indexOf(productId);
+  if (on && i < 0) ids.push(productId); else if (!on && i >= 0) ids.splice(i, 1); else return Promise.resolve();
+  lzSetFor(c.values, f, ids);
+  return save('ListItems', c);
+}
+/* product screen (replaces the Nov 2026 version): linking or unlinking a card saves that card's "Used for" right away */
+productLaserFold = function () {
+  var body = $('#drawerBody'); if (!body || !D || !$('#pName') || $('#pLaser') || !laserLists().length) return;
+  D.laserCards = Array.isArray(D.laserCards) ? D.laserCards.slice() : [];
+  var sec = document.createElement('div'); sec.id = 'pLaser';
+  var draw = function () {
+    var cards = productLaserCards(D), linked = cards.map(function (c) { return c.it.id; });
+    sec.innerHTML = (cards.length ? cards.map(function (c) {
+      var btn = c.manual ? '<button type="button" class="link-btn" data-lz-unlink="' + esc(c.it.id) + '">Unlink</button>'
+        : (D.id && lzForField(c.l) ? '<button type="button" class="link-btn" data-lz-unfor="' + esc(c.it.id) + '">Unlink</button>' : '<span class="muted small">linked by "Used for"</span>');
+      return '<div class="lz-pc"><div class="lz-pc-h"><b>' + esc(c.it.title || 'Card') + '</b>' + btn + '</div>' + laserOpsHtml(c.l, c.it) + '</div>';
+    }).join('') : '<p class="muted small" style="margin:4px 0 10px">No laser settings linked to this product yet.</p>') +
+      '<label class="muted small" for="pLaserAdd">Link a laser card</label><select class="input" id="pLaserAdd"><option value="">Choose a card…</option>' +
+      laserLists().map(function (l) { return listItems(l.id).filter(function (it) { return !it.deleted && linked.indexOf(it.id) < 0; }).sort(function (a, b) { return String(a.title).localeCompare(String(b.title)); })
+        .map(function (it) { return '<option value="' + esc(it.id) + '">' + esc(it.title || 'Card') + '</option>'; }).join(''); }).join('') + '</select>' +
+      (D.id ? '' : '<p class="muted small" style="margin:6px 0 0">Links are saved with the product.</p>');
+    fxSet('plaser', cards.length ? cards.length + (cards.length === 1 ? ' card: ' : ' cards: ') + cards.map(function (c) { return c.it.title; }).join(', ') : 'None linked');
+  };
+  var mats = body.querySelector('[data-fold="pmats"]');
+  (mats ? mats : body.querySelector('.extras') || body.lastChild).insertAdjacentElement('afterend', sec);
+  fxFold('plaser', 'Laser settings', [sec], fxWant('plaser'));
+  draw();
+  sec.addEventListener('change', function (e) {
+    if (e.target.id !== 'pLaserAdd' || !e.target.value) return;
+    var cardId = e.target.value, it = byId('ListItems', cardId), l = it && getList(it.listId);
+    if (!D.id || !lzForField(l)) { D.laserCards.push(cardId); draw(); return; }   // a product not saved yet (or a list without "Used for"): saved with the product, as before
+    e.target.disabled = true;
+    lzCardLink(cardId, D.id, true).then(function () { toast('Linked. "' + (it.title || 'The card') + '" now lists this product under "Used for".'); }).catch(fail).then(draw);
+  });
+  sec.addEventListener('click', function (e) {
+    var u = e.target.closest('[data-lz-unlink]');
+    if (u) { var i = D.laserCards.indexOf(u.getAttribute('data-lz-unlink')); if (i >= 0) D.laserCards.splice(i, 1); draw(); return; }
+    var uf = e.target.closest('[data-lz-unfor]'); if (!uf) return;
+    uf.disabled = true;
+    lzCardLink(uf.getAttribute('data-lz-unfor'), D.id, false).then(function () { toast('Unlinked.'); }).catch(fail).then(draw);
+  });
+};
 </script>
 
   <script>
