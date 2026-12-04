@@ -6494,6 +6494,133 @@ productLaserFold = function () {
     lzCardLink(uf.getAttribute('data-lz-unfor'), D.id, false).then(function () { toast('Unlinked.'); }).catch(fail).then(draw);
   });
 };
+/* =====================================================================
+   Dec 2026: searchable choices everywhere
+   Any dropdown with more than 8 choices opens a list with a search box instead of the long scrolling list.
+   The dropdown itself stays in place (same value, same "change" event), so every screen keeps working as before.
+   Short dropdowns, and dropdowns that move cards between stages, keep the normal picker.
+   ===================================================================== */
+var SS_MAX_PLAIN = 8;
+(function () {
+  var css = document.createElement('style');
+  css.textContent =
+    'select.ss-on { pointer-events: none; }' +
+    '.ss-back { position: fixed; inset: 0; z-index: 300; background: rgba(28, 40, 34, .45); display: flex; align-items: flex-start; justify-content: center; padding: calc(12px + var(--safe-top, 0px)) 12px 12px; }' +
+    '.ss-panel { width: 100%; max-width: 440px; max-height: min(70vh, 560px); display: flex; flex-direction: column; background: var(--white); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius, 16px); box-shadow: var(--shadow); overflow: hidden; }' +
+    '@media (min-width: 821px) { .ss-back { align-items: center; } }' +
+    '.ss-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px; }' +
+    '.ss-title { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+    '.ss-x { background: none; border: 0; color: var(--muted); font-size: 22px; line-height: 1; padding: 4px 8px; cursor: pointer; }' +
+    '.ss-q { margin: 0 12px 8px; width: auto; }' +
+    '.ss-list { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 6px 8px; }' +
+    '.ss-opt { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-radius: 10px; padding: 11px 10px; font: inherit; color: inherit; cursor: pointer; }' +
+    '.ss-opt:hover, .ss-opt.ss-first { background: color-mix(in srgb, var(--green, #8BC4A9) 14%, transparent); }' +
+    '.ss-opt.ss-cur { font-weight: 700; }' +
+    '.ss-opt.ss-cur::after { content: "\\2713"; margin-left: auto; color: var(--green-500, #74B395); }' +
+    '.ss-opt[disabled] { opacity: .45; cursor: default; }' +
+    '.ss-grp { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 10px 10px 4px; }' +
+    '.ss-none { color: var(--muted); padding: 12px 10px; }';
+  document.head.appendChild(css);
+})();
+function ssChoices(sel) { var n = 0; for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value !== '') n++; return n; }
+function ssWants(sel) {
+  return !sel.multiple && !(sel.size > 1) && !sel.hidden && !sel.classList.contains('t-move') && !sel.closest('.ss-back') && ssChoices(sel) > SS_MAX_PLAIN;
+}
+function ssScan() {
+  var all = document.querySelectorAll('select');
+  for (var i = 0; i < all.length; i++) { var s = all[i], w = ssWants(s); if (w !== s.classList.contains('ss-on')) s.classList.toggle('ss-on', w); }
+}
+var ssQueued = false;
+function ssQueue() { if (ssQueued) return; ssQueued = true; (window.requestAnimationFrame || setTimeout)(function () { ssQueued = false; try { ssScan(); } catch (e) { console.error(e); } }); }
+new MutationObserver(ssQueue).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'multiple', 'size'] });
+ssQueue();
+function ssFold(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function ssTitle(sel) {
+  var l = (sel.labels && sel.labels[0]) || (sel.closest('.field') && sel.closest('.field').querySelector('label'));
+  var t = (l && l.textContent) || sel.getAttribute('aria-label') || sel.getAttribute('title') || '';
+  return t.replace(/\s+/g, ' ').trim() || 'Choose';
+}
+function ssOpen(sel) {
+  if (sel.disabled || $('.ss-back')) return;
+  var items = [];
+  Array.prototype.forEach.call(sel.children, function (c) {
+    if (c.tagName === 'OPTGROUP') { items.push({ group: c.label }); Array.prototype.forEach.call(c.children, function (o) { items.push({ o: o, g: c.label }); }); }
+    else if (c.tagName === 'OPTION') items.push({ o: c });
+  });
+  var back = document.createElement('div'); back.className = 'ss-back';
+  back.innerHTML = '<div class="ss-panel" role="dialog" aria-modal="true"><div class="ss-head"><span class="ss-title"></span><button type="button" class="ss-x" aria-label="Close">×</button></div>' +
+    '<input class="input ss-q" type="search" placeholder="Type to search…" autocomplete="off" autocorrect="off" spellcheck="false"><div class="ss-list" role="listbox"></div></div>';
+  $('.ss-title', back).textContent = ssTitle(sel);
+  var q = $('.ss-q', back), list = $('.ss-list', back), shown = [];
+  var draw = function () {
+    var words = ssFold(q.value).split(/\s+/).filter(Boolean), html = '', pendingGroup = null;
+    shown = [];
+    items.forEach(function (it) {
+      if (it.group !== undefined && !it.o) { pendingGroup = it.group; return; }
+      var o = it.o, txt = o.textContent, hay = ssFold(txt + ' ' + (it.g || ''));
+      if (words.length && (o.value === '' || !words.every(function (w) { return hay.indexOf(w) >= 0; }))) return;
+      if (it.g !== undefined && pendingGroup !== null) { html += '<div class="ss-grp">' + esc(pendingGroup) + '</div>'; pendingGroup = null; }
+      var k = shown.length; shown.push(o);
+      html += '<button type="button" class="ss-opt' + (o.selected ? ' ss-cur' : '') + '" role="option" data-ss="' + k + '"' + (o.disabled ? ' disabled' : '') + '>' + esc(txt) + '</button>';
+    });
+    list.innerHTML = html || '<div class="ss-none">Nothing matches "' + esc(q.value.trim()) + '".</div>';
+    var first = words.length ? $('.ss-opt:not([disabled])', list) : null; if (first) first.classList.add('ss-first');
+  };
+  var close = function () { back.remove(); document.removeEventListener('keydown', onKey, true); };
+  var pick = function (o) {
+    close();
+    if (!o || o.disabled) return;
+    if (sel.value !== o.value || !o.selected) {
+      o.selected = true;
+      sel.dispatchEvent(new Event('input', { bubbles: true }));
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  };
+  var onKey = function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }   // only closes the search list, not the screen behind it
+    else if (e.key === 'Enter' && e.target === q) { e.preventDefault(); e.stopImmediatePropagation(); var f = $('.ss-first', list) || (shown.length === 1 ? $('.ss-opt:not([disabled])', list) : null); if (f) pick(shown[+f.getAttribute('data-ss')]); }
+  };
+  document.addEventListener('keydown', onKey, true);
+  back.addEventListener('click', function (e) {
+    if (e.target === back || e.target.closest('.ss-x')) { close(); return; }
+    var b = e.target.closest('.ss-opt'); if (b && !b.disabled) pick(shown[+b.getAttribute('data-ss')]);
+  });
+  q.addEventListener('input', draw);
+  draw();
+  document.body.appendChild(back);
+  var cur = $('.ss-cur', list); if (cur) cur.scrollIntoView({ block: 'center' });
+  try { q.focus({ preventScroll: true }); } catch (e) { q.focus(); }
+}
+/* a tap on a searchable dropdown (which ignores taps itself) opens the search list */
+function ssHit(e) {
+  var x = e.clientX, y = e.clientY, el = e.target, n = 0;
+  while (el && el.nodeType === 1 && n < 4) {
+    var cands = el.tagName === 'SELECT' ? [el] : el.querySelectorAll('select.ss-on');
+    for (var i = 0; i < cands.length; i++) {
+      var s = cands[i]; if (!s.classList.contains('ss-on')) continue;
+      var r = s.getBoundingClientRect();
+      if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return s;
+    }
+    el = el.parentElement; n++;
+  }
+  return null;
+}
+document.addEventListener('click', function (e) {
+  if (e.target.closest && e.target.closest('.ss-back')) return;
+  var s = ssHit(e);
+  if (!s) {   // a tap on the label of a searchable dropdown: don't open the long native list
+    var lab = e.target.closest && e.target.closest('label'), c = lab && lab.control;
+    if (c && c.tagName === 'SELECT' && c.classList.contains('ss-on')) { e.preventDefault(); e.stopImmediatePropagation(); ssOpen(c); }
+    return;
+  }
+  e.preventDefault(); e.stopImmediatePropagation();
+  ssOpen(s);
+}, true);
+/* keyboard users on a computer: Enter or Space on a focused searchable dropdown opens the search list */
+document.addEventListener('keydown', function (e) {
+  var s = e.target; if (!s || s.tagName !== 'SELECT' || !s.classList.contains('ss-on')) return;
+  if (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); ssOpen(s); }
+}, true);
 </script>
 
   <script>
