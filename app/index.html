@@ -1853,6 +1853,7 @@ html[data-mode="dark"] { --status-bg: var(--sage-50); }
   .toast { top: calc(16px + var(--safe-top)) !important; }
 }
 .content { padding-bottom: calc(28px + var(--safe-bottom)); }
+@media (max-width: 820px) { .content { padding-bottom: calc(110px + var(--safe-bottom)); } }   /* Dec 2026: phone: room for the bottom menu bar so the last item isn't hidden under it */
 .tp-done { padding-bottom: calc(14px + var(--safe-bottom)); }
 /* Connect screen */
 .pair { position: fixed; inset: 0; z-index: 150; background: var(--sage-50); display: none; align-items: center; justify-content: center; padding: calc(24px + var(--safe-top)) 16px calc(24px + var(--safe-bottom)); overflow-y: auto; }
