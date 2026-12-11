@@ -1,34 +1,44 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-CA">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Social Studio</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#8BC4A9">
+  <meta name="theme-color" content="#F4F8F5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Social Studio">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root { --green: #8BC4A9; --forest: #4C6D5E; --ink: #2C3832; --muted: #74827A; --bg: #F4F8F5; }
+    :root { --green: #8BC4A9; --forest: #4C6D5E; --ink: #2C3832; --muted: #74827A; --bg: #F4F8F5; --line: #E4ECE7; --fail: #A8464C; --fail-bg: #FBEBEB; }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink);
-      font-family: "Plus Jakarta Sans", system-ui, sans-serif; padding: 24px 16px; }
-    .card { background: #fff; border: 1px solid #E4ECE7; border-radius: 22px; padding: 30px 24px; max-width: 420px; width: 100%;
+    html, body { margin: 0; min-height: 100%; background: var(--bg); }
+    body { min-height: 100vh; display: grid; place-items: center; color: var(--ink); font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 30px 24px; max-width: 420px; width: 100%;
       text-align: center; box-shadow: 0 12px 34px rgba(76,109,94,.10); }
-    .icon { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 6px 18px rgba(76,109,94,.18); }
-    h1 { font-family: "Amatic SC", cursive; font-size: 40px; color: var(--forest); margin: 14px 0 4px; letter-spacing: .5px; }
+    .icon { width: 88px; height: 88px; border-radius: 20px; box-shadow: 0 6px 18px rgba(76,109,94,.18); }
+    h1 { font-family: "Amatic SC", cursive; font-size: 38px; color: var(--forest); margin: 12px 0 4px; letter-spacing: .5px; }
     p { color: var(--muted); line-height: 1.55; margin: 0 0 16px; font-size: 15px; }
-    .btn { display: inline-block; background: var(--forest); color: #fff; text-decoration: none; font-weight: 600;
-      padding: 13px 22px; border-radius: 12px; font-size: 15px; }
-    ol { text-align: left; margin: 6px 0 20px; padding-left: 22px; line-height: 1.6; font-size: 15px; }
+    ol { text-align: left; margin: 6px 0 18px; padding-left: 22px; line-height: 1.6; font-size: 15px; }
     li { margin-bottom: 6px; }
-    .dots span { display: inline-block; width: 9px; height: 9px; margin: 0 4px; border-radius: 50%; background: var(--green);
-      animation: b 1s infinite ease-in-out; }
+    label { display: block; text-align: left; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+    input { width: 100%; font: inherit; font-size: 17px; padding: 12px 14px; border: 1px solid #D3E5DA; border-radius: 12px; background: #FAFCFA; color: var(--ink); }
+    input:focus { outline: 2px solid var(--green); border-color: var(--green); }
+    #pCode { text-transform: uppercase; letter-spacing: 3px; text-align: center; font-size: 22px; font-weight: 600; }
+    .btn { display: inline-block; width: 100%; margin-top: 16px; background: var(--forest); color: #fff; border: 0; font: inherit; font-weight: 600;
+      padding: 14px 22px; border-radius: 12px; font-size: 16px; cursor: pointer; text-decoration: none; }
+    .btn[disabled] { opacity: .6; }
+    .link { background: none; border: 0; color: var(--forest); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; margin-top: 14px; }
+    .err { background: var(--fail-bg); color: var(--fail); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 14px; text-align: left; }
+    .dots span { display: inline-block; width: 9px; height: 9px; margin: 0 4px; border-radius: 50%; background: var(--green); animation: b 1s infinite ease-in-out; }
     .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
     @keyframes b { 0%, 80%, 100% { transform: scale(.6); opacity: .5; } 40% { transform: scale(1); opacity: 1; } }
     [hidden] { display: none !important; }
@@ -39,37 +49,122 @@
     <img class="icon" src="icon-180.png" alt="">
     <h1>Social Studio</h1>
 
-    <div id="opening">
-      <p>Opening your studio…</p>
+    <div id="vLoading">
+      <p id="loadMsg">Opening your studio…</p>
       <div class="dots"><span></span><span></span><span></span></div>
-      <p style="margin-top:18px"><a class="btn" id="openLink" href="#">Open Social Studio</a></p>
+      <div class="err" id="loadErr" hidden></div>
+      <button class="btn" id="retry" type="button" hidden>Try again</button>
     </div>
 
-    <div id="install" hidden>
-      <p>Add this to your home screen so the studio opens with one tap:</p>
-      <ol id="steps"></ol>
-      <a class="btn" id="openLink2" href="#">Open Social Studio</a>
+    <div id="vInstall" hidden>
+      <p>Add Social Studio to your home screen so it opens full screen, like an app:</p>
+      <ol id="installSteps"></ol>
+      <p>Then open it from your home screen to finish setting up.</p>
+      <button class="link" id="useBrowser" type="button">Use it in this browser instead</button>
     </div>
+
+    <form id="vPair" hidden autocomplete="off">
+      <p>Connect this device to your studio. On your computer, open the studio and go to <strong>Settings › Phone app › Connect a phone</strong>, then type the code here.</p>
+      <label for="pCode">Code</label>
+      <input id="pCode" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="9" placeholder="ABCD-1234" required>
+      <label for="pName">Name for this device</label>
+      <input id="pName" maxlength="40" required>
+      <button class="btn" id="pGo" type="submit">Connect</button>
+      <div class="err" id="pErr" hidden></div>
+    </form>
   </div>
 
   <script>
-    var STUDIO = 'https://script.google.com/macros/s/AKfycbxJD6pKwqLNXyNphf1NmXgIlIDe3TudZhJnWEnlnC4jZKDOry4BC-nFaE3iBtJRfwSI/exec';
-    document.getElementById('openLink').href = STUDIO;
-    document.getElementById('openLink2').href = STUDIO;
-    // Home screen shortcut opens /social/?go and jumps straight into the studio.
-    // Any other visit (e.g. typing studio.craftyrosegifts.ca/social) shows this setup screen.
-    if (/[?&]go\b/.test(location.search)) {
-      location.replace(STUDIO);
-    } else {
-      // Save the shortcut address as ?go so the home screen icon opens the studio directly.
-      try { history.replaceState(null, '', location.pathname + '?go'); } catch (e) { /* ignore */ }
-      var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-      document.getElementById('steps').innerHTML = ios
-        ? '<li>In <strong>Safari</strong>, tap the <strong>Share</strong> button (square with an arrow).</li><li>Scroll down and tap <strong>Add to Home Screen</strong>.</li><li>Check the icon shows the rose, then tap <strong>Add</strong>.</li>'
-        : '<li>Tap the <strong>⋮</strong> menu (top right).</li><li>Tap <strong>Add to Home screen</strong>.</li><li>Tap <strong>Add</strong>.</li>';
-      document.getElementById('opening').hidden = true;
-      document.getElementById('install').hidden = false;
+  (function () {
+    'use strict';
+    // The studio's API (a web-app deployment of your Apps Script that only answers with a valid device key).
+    var API = 'https://script.google.com/macros/s/AKfycbypkY1C5siER50gCVmk2ebZ77VmcATsUAPlqyziopiJ4Sris07ZIhSDCm3NjrHFariZ/exec';
+    var KEY = 'crs_device_key', UI = 'crs_ui_html', UIV = 'crs_ui_version';
+    function $(id) { return document.getElementById(id); }
+    function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage full or blocked */ } }
+    function show(id) { ['vLoading', 'vInstall', 'vPair'].forEach(function (v) { $(v).hidden = v !== id; }); }
+
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+
+    function call(fn, args, token) {
+      return fetch(API, {
+        method: 'POST', redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ fn: fn, args: args || [], token: token || '' })
+      }).then(function (r) {
+        if (!r.ok) throw new Error('The studio didn’t answer (' + r.status + ').');
+        return r.json();
+      }, function () { throw new Error('Couldn’t reach your studio. Check your internet connection.'); });
     }
+
+    function lostAccess() { set(KEY, null); location.replace(location.pathname); }
+
+    function openStudio(html, token) {
+      var prelude =
+        '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">' +
+        '<meta name="apple-mobile-web-app-title" content="Social Studio"><meta name="theme-color" content="#F4F8F5">' +
+        '<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">' +
+        '<script>document.documentElement.classList.add("pwa");' +
+        'window.CRS_API={url:' + JSON.stringify(API) + ',token:' + JSON.stringify(token) + ',onAuthLost:function(){try{localStorage.removeItem("' + KEY + '")}catch(e){}location.replace(location.pathname)}};<\/script>';
+      html = html.replace(/<meta name="viewport"[^>]*>/i, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">');
+      html = html.replace(/<head>/i, '<head>' + prelude);
+      document.open(); document.write(html); document.close();
+    }
+
+    function boot() {
+      var token = get(KEY);
+      if (!token) return pairing();
+      show('vLoading'); $('loadErr').hidden = true; $('retry').hidden = true;
+      var cached = get(UI), ver = cached ? get(UIV) : '';
+      call('getUiBundle', [ver || ''], token).then(function (d) {
+        if (!d.ok) {
+          if (d.auth) return lostAccess();
+          throw new Error(d.error || 'Something went wrong.');
+        }
+        var html = d.result.same ? cached : d.result.html;
+        if (!d.result.same) { set(UI, html); set(UIV, d.result.version); }
+        openStudio(html, token);
+      }).catch(function (e) {
+        $('loadMsg').textContent = 'Couldn’t open your studio.';
+        $('loadErr').textContent = e.message; $('loadErr').hidden = false; $('retry').hidden = false;
+      });
+    }
+
+    function pairing() {
+      if (ios && !standalone && !sessionStorage.getItem('crs_in_browser')) {
+        $('installSteps').innerHTML =
+          '<li>Tap the <strong>Share</strong> button (square with an arrow).</li>' +
+          '<li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>' +
+          '<li>Tap <strong>Add</strong>.</li>';
+        return show('vInstall');
+      }
+      $('pName').value = /iPad/.test(navigator.userAgent) ? 'iPad' : ios ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android phone' : 'Computer';
+      show('vPair');
+    }
+
+    $('useBrowser').addEventListener('click', function () { try { sessionStorage.setItem('crs_in_browser', '1'); } catch (e) { /* ignore */ } pairing(); });
+    $('retry').addEventListener('click', boot);
+    $('pCode').addEventListener('input', function (e) {
+      var v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+      e.target.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v;
+    });
+    $('vPair').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = $('pGo'); btn.disabled = true; btn.textContent = 'Connecting…'; $('pErr').hidden = true;
+      call('pairDevice', [$('pCode').value, $('pName').value.trim() || 'Phone']).then(function (d) {
+        if (!d.ok) throw new Error(d.error || 'Couldn’t connect.');
+        set(KEY, d.result.token);
+        boot();
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Connect';
+        $('pErr').textContent = err.message; $('pErr').hidden = false;
+      });
+    });
+
+    boot();
+  })();
   </script>
 </body>
 </html>
