@@ -6621,6 +6621,92 @@ document.addEventListener('keydown', function (e) {
   var s = e.target; if (!s || s.tagName !== 'SELECT' || !s.classList.contains('ss-on')) return;
   if (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); ssOpen(s); }
 }, true);
+/* =====================================================================
+   Dec 2026 batch (v60)
+   1. Order-form photos on a product: move left / right, "Make main photo", and drag on a computer.
+      The order form's catalog shows the first "Product" photo, so that one is labelled "Main photo".
+   2. Laser cards: a "Backing" feature on a laser list is kept per operation (Cut with no backing, Cut with adhesive backing…).
+   ===================================================================== */
+LASER_PER_OP = /^(operation|backing|power|speed|passes|lines per cm|bitmap mode|height \/ focus|focus|air assist|result)/i;
+(function () {
+  var css = document.createElement('style');
+  css.textContent =
+    '.form-photo { min-width: 0; }' +
+    '.fp-bar { display: flex; align-items: center; gap: 4px; min-width: 0; }' +
+    '.fp-bar .fp-btn { flex: 0 0 auto; min-width: 28px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; padding: 0 4px; }' +
+    '.fp-bar .fp-btn:disabled { opacity: .35; cursor: default; }' +
+    '.fp-bar .fp-main { flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }' +
+    '.fp-tag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--forest, #2F473C); background: color-mix(in srgb, var(--green, #8BC4A9) 30%, var(--white)); border-radius: 999px; padding: 3px 8px; text-align: center; }' +
+    '.form-photo[draggable="true"] img { cursor: grab; }' +
+    '.form-photo.fp-drag { opacity: .45; }' +
+    '.form-photo.fp-over { outline: 2px dashed var(--green-500, #74B395); outline-offset: 2px; }';
+  document.head.appendChild(css);
+})();
+function fpState() { var sec = $('#formSec'); return sec && sec._get ? sec._get() : null; }
+function fpMainIndex(photos) { for (var i = 0; i < photos.length; i++) if (photos[i] && photos[i].kind !== 'example') return i; return photos.length ? 0 : -1; }
+function fpDecorate() {
+  var F = fpState(), box = $('#formSec .form-photos'); if (!F || !box) return;
+  var tiles = $$('.form-photo', box); if (!tiles.length) return;
+  var main = fpMainIndex(F.photos), canDrag = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  tiles.forEach(function (el, i) {
+    el.setAttribute('data-i', i);
+    var bar = $('.fp-bar', el);
+    if (!bar) { bar = document.createElement('div'); bar.className = 'fp-bar'; el.appendChild(bar); }
+    var isMain = i === main, html =
+      '<button type="button" class="fp-btn" data-fpmove="-1" title="Move left" aria-label="Move left"' + (i === 0 ? ' disabled' : '') + '>◀</button>' +
+      (isMain ? '<span class="fp-main fp-tag" title="Shown first on your order form">Main photo</span>' : '<button type="button" class="fp-btn fp-main" data-fpfirst title="Show this photo first">Make main</button>') +
+      '<button type="button" class="fp-btn" data-fpmove="1" title="Move right" aria-label="Move right"' + (i === tiles.length - 1 ? ' disabled' : '') + '>▶</button>';
+    if (bar.getAttribute('data-h') !== html) { bar.innerHTML = html; bar.setAttribute('data-h', html); }
+    if (canDrag) el.setAttribute('draggable', 'true');
+  });
+}
+function fpMove(from, to) {
+  var F = fpState(), box = $('#formSec .form-photos'); if (!F || !box) return;
+  var tiles = $$('.form-photo', box), n = F.photos.length;
+  if (from === to || from < 0 || to < 0 || from >= n || to >= n || tiles.length !== n) return;
+  var ph = F.photos.splice(from, 1)[0]; F.photos.splice(to, 0, ph);
+  var el = tiles[from]; box.removeChild(el);
+  var rest = $$('.form-photo', box);
+  if (to >= rest.length) { var add = $('.photo-add', box); box.insertBefore(el, add || null); } else box.insertBefore(el, rest[to]);
+  fpDecorate();
+  toast('Photo order changed, remember to save');
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-fpmove],[data-fpfirst]'); if (!b || !b.closest('#formSec')) return;
+  e.preventDefault();
+  var tile = b.closest('.form-photo'), i = +tile.getAttribute('data-i'), F = fpState(); if (!F) return;
+  if (b.hasAttribute('data-fpfirst')) {
+    // the catalog shows the first Product photo; a finished example made "main" becomes a Product photo so it really shows first
+    var ph = F.photos[i];
+    if (ph && ph.kind === 'example') { ph.kind = 'product'; var sel = $('[data-ph="kind"]', tile); if (sel) sel.value = 'product'; }
+    fpMove(i, 0); if (i === 0) fpDecorate();
+  } else fpMove(i, i + (+b.getAttribute('data-fpmove')));
+});
+document.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-ph') === 'kind') setTimeout(fpDecorate, 0); });
+/* drag and drop on a computer */
+var FP_DRAG = -1;
+document.addEventListener('dragstart', function (e) {
+  var t = e.target.closest && e.target.closest('#formSec .form-photo'); if (!t) return;
+  FP_DRAG = +t.getAttribute('data-i'); t.classList.add('fp-drag');
+  try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(FP_DRAG)); } catch (err) {}
+});
+document.addEventListener('dragover', function (e) {
+  if (FP_DRAG < 0) return; var t = e.target.closest && e.target.closest('#formSec .form-photo'); if (!t) return;
+  e.preventDefault(); $$('#formSec .form-photo.fp-over').forEach(function (x) { if (x !== t) x.classList.remove('fp-over'); }); t.classList.add('fp-over');
+});
+document.addEventListener('drop', function (e) {
+  if (FP_DRAG < 0) return; var t = e.target.closest && e.target.closest('#formSec .form-photo'); if (!t) return;
+  e.preventDefault(); var to = +t.getAttribute('data-i'), from = FP_DRAG; FP_DRAG = -1;
+  $$('#formSec .form-photo').forEach(function (x) { x.classList.remove('fp-over', 'fp-drag'); });
+  fpMove(from, to);
+});
+document.addEventListener('dragend', function () { FP_DRAG = -1; $$('#formSec .form-photo').forEach(function (x) { x.classList.remove('fp-over', 'fp-drag'); }); });
+/* add the buttons whenever the photo section is drawn */
+var fpQueued = false;
+new MutationObserver(function () {
+  if (fpQueued || !document.getElementById('formSec')) return; fpQueued = true;
+  (window.requestAnimationFrame || setTimeout)(function () { fpQueued = false; try { fpDecorate(); } catch (err) { console.error(err); } });
+}).observe(document.documentElement, { childList: true, subtree: true });
 </script>
 
   <script>
