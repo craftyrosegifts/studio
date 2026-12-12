@@ -6707,6 +6707,17 @@ new MutationObserver(function () {
   if (fpQueued || !document.getElementById('formSec')) return; fpQueued = true;
   (window.requestAnimationFrame || setTimeout)(function () { fpQueued = false; try { fpDecorate(); } catch (err) { console.error(err); } });
 }).observe(document.documentElement, { childList: true, subtree: true });
+/* =====================================================================
+   Dec 2026: no sticker pictures on the boxes
+   Themes used to put a small picture (snowflake, pumpkin, rose…) on the top edge of each box. Sara asked for them to go,
+   in every theme. Theme colours, backgrounds and the greeting picture stay as they are.
+   ===================================================================== */
+(function () {
+  var css = document.createElement('style');
+  css.textContent = 'html[data-theme][data-theme] { --deco1: none !important; --deco2: none !important; --deco3: none !important; --deco: none !important; }' +
+    'html[data-theme][data-theme] :is(.card.kpi, .grid-cards > .pcard, .tile, .lz-grp, .r2-card, .card.card-pad) { --deco: none !important; }';
+  document.head.appendChild(css);
+})();
 </script>
 
   <script>
